@@ -1674,15 +1674,69 @@ document.addEventListener('click', e=>{
     try { toast('SehatSetu install ho gaya! 🎉', 'success'); } catch (e) {}
   });
 })();
-// PWA: service worker registration — Chrome ke install prompt ke liye zaroori (offline bhi app khulega)
+// PWA auto-refresh: app band karke / peeche se wapas aane par khud fresh ho jaye (sirf ek baar)
+var ssHadController = !!navigator.serviceWorker.controller;
+var ssPendingRefresh = false;
+var ssRefreshing = false;
+function ssFormDirty(){
+  var mr = document.getElementById('modal-root');
+  if (mr && mr.firstElementChild) return true;
+  var els = document.querySelectorAll('textarea, input');
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    if (!el || el.type === 'hidden' || el.type === 'checkbox' || el.type === 'radio') continue;
+    if (el.id === 'loginId' || el.id === 'loginPass') continue;
+    if (el.value && el.value.trim()) return true;
+  }
+  return false;
+}
+function ssSafeReload(){
+  if (ssRefreshing) return;
+  var now = Date.now();
+  try { var last = parseInt(sessionStorage.getItem('ssAutoRefreshAt') || '0', 10); if (last && now - last < 5000) return; } catch(e) {}
+  if (ssFormDirty()) return; // form bhar raha hai to reload karke data mat udaao
+  ssRefreshing = true;
+  try { sessionStorage.setItem('ssAutoRefreshAt', String(now)); } catch(e) {}
+  location.reload();
+}
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (reg) {
+    navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+      window.__ssReg = reg;
       console.log('[SehatSetu PWA] Service Worker registered, scope:', reg.scope);
+      reg.update().catch(function () {});
+      reg.addEventListener('updatefound', function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && ssHadController) {
+            ssPendingRefresh = true;
+            if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+      if (reg.waiting && ssHadController) ssPendingRefresh = true;
     }).catch(function (err) { console.warn('[SehatSetu PWA] SW register nahi hua:', err); });
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!ssHadController) { ssHadController = true; return; } // pehli baar control mila — reload nahi
+    ssPendingRefresh = true;
+    ssSafeReload(); // naya version active — ek baar auto-refresh (form khula ho to rukega)
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    if (window.__ssReg) window.__ssReg.update().catch(function () {});
+    if (ssPendingRefresh) ssSafeReload();
+  });
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted) { // bfcache se restore (app peeche tha) — ek baar fresh check
+      if (window.__ssReg) window.__ssReg.update().catch(function () {});
+      if (typeof ssPull === 'function') ssPull();
+      if (ssPendingRefresh) ssSafeReload();
+    }
   });
 }
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a722ea4868f4cbb5',t:'MTc5ODY1MzMyMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a722ea4868f4cbb5',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a722f3510cc3c19c',t:'MTc5ODY1MzY5Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a722f3510cc3c19c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

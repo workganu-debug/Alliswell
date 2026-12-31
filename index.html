@@ -395,11 +395,11 @@ const STATUS = {
 };
 const ROLE = { admin:'Admin', rural:'Rural Doctor', specialist:'Specialist Doctor' };
 const NAV = {
-  admin:      [['dashboard','📊','Dashboard'],['rural','👨‍⚕️','Rural Doctors'],['specialists','🩺','Specialist Doctors'],['hospitals','🏥','Hospitals'],['accounts','🔑','Accounts'],['referrals','📋','Referrals']],
+  admin:      [['dashboard','📊','Dashboard'],['rural','👨‍⚕️','Rural Doctors'],['specialists','🩺','Specialist Doctors'],['hospitals','🏥','Hospitals'],['accounts','🔑','Accounts'],['referrals','📋','Referrals'],['adminnew','📨','Refer Karo']],
   rural:      [['new','➕','New Refer'],['my','📄','Old Refer']],
   specialist: [['dashboard','📊','Dashboard'],['inbox','📨','Referrals'],['profile','👤','Profile']]
 };
-const VIEW_TITLES = { dashboard:'Dashboard', rural:'Rural Doctors', specialists:'Specialist Doctors', hospitals:'Hospitals', accounts:'Accounts', referrals:'Referrals', new:'New Refer', my:'Old Refers', specs:'Specialist Doctors', history:'Referral History', profile:'My Profile', inbox:'Referrals Received' };
+const VIEW_TITLES = { dashboard:'Dashboard', rural:'Rural Doctors', specialists:'Specialist Doctors', hospitals:'Hospitals', accounts:'Accounts', referrals:'Referrals', new:'New Refer', my:'Old Refers', specs:'Specialist Doctors', history:'Referral History', profile:'My Profile', inbox:'Referrals Received', adminnew:'New Referral (Admin)' };
 
 // ---------- Seed data ----------
 const DB_KEY = 'sehatsetu_db_v1';
@@ -578,7 +578,11 @@ function specsByCat(key){ return db.users.filter(u=>u.role==='specialist' && u.a
 function notifsFor(uid){ return db.notifications.filter(n=>n.userId===uid).sort((a,b)=>b.at-a.at); }
 function unreadCount(uid){ return db.notifications.filter(n=>n.userId===uid && !n.read).length; }
 function nextRefNo(){ const y = new Date().getFullYear(); return 'REF-'+y+'-'+String(db.counters.ref++).padStart(4,'0'); }
-function notify(userId, title, message, type, refId){ db.notifications.unshift({id:uid('n'), userId:userId, title:title, message:message, type:type||'info', refId:refId||null, read:false, at:now()}); }
+function notify(userId, title, message, type, refId){
+  // Admin dwara bheja gaya referral rural doctor ko NAHI dikhna chahiye — uski notification bhi skip
+  if(refId){ const r=db.referrals.find(x=>x.id===refId); const u=userById(userId); if(r && r.createdByAdmin && u && u.role==='rural') return; }
+  db.notifications.unshift({id:uid('n'), userId:userId, title:title, message:message, type:type||'info', refId:refId||null, read:false, at:now()});
+}
 function statusBadge(st){ const s = STATUS[st] || STATUS.pending; return '<span class="badge '+s.cls+'">'+s.label+'</span>'; }
 function emgBadge(){ return '<span class="badge b-emergency">🚨 Emergency</span>'; }
 function refStats(list){ const s = {pending:0, accepted:0, need_info:0, declined:0, completed:0, emergency:0, total:list.length}; list.forEach(r=>{ if(STATUS[r.status]) s[r.status]++; if(r.emergency) s.emergency++; }); return s; }
@@ -722,6 +726,7 @@ function adminViewHTML(v){
     case 'hospitals': return vAdminHosp();
     case 'accounts': return vAdminAccounts();
     case 'referrals': return vAdminRefs();
+    case 'adminnew': return vAdminNewRef();
     default: return vAdminDash();
   }
 }
@@ -995,7 +1000,7 @@ function refCardHTML(r, role){
   const other = role==='rural' ? userById(r.specialistId) : userById(r.ruralDoctorId);
   const otherLabel = role==='rural' ? 'Specialist' : 'Rural Doctor';
   return `<div class="ref-card" onclick="openReferralModal('${r.id}')">
-   <div class="ref-top"><span class="ref-no">${esc(r.refNo)}</span><span class="flex gap6 centeralign">${statusBadge(r.status)}${r.emergency?emgBadge():''}</span></div>
+   <div class="ref-top"><span class="ref-no">${esc(r.refNo)}</span><span class="flex gap6 centeralign">${statusBadge(r.status)}${r.emergency?emgBadge():''}${r.createdByAdmin?'<span class="badge" style="background:#1565C0;color:#fff">Admin referral</span>':''}</span></div>
    <div class="ref-patient">${esc(r.patient.name)}</div>
    <div class="ref-sub">${c.icon} ${esc(c.label)}</div>
    <div class="ref-sub">${otherLabel}: <b>${esc(other?other.name:'—')}</b></div>
@@ -1012,7 +1017,7 @@ function vRuralDash(){
 }
 function vMyRefs(){
   const u = currentUser();
-  const mine = db.referrals.filter(r=>r.ruralDoctorId===u.id).sort((a,b)=>b.updatedAt-a.updatedAt);
+  const mine = db.referrals.filter(r=>r.ruralDoctorId===u.id && !r.createdByAdmin).sort((a,b)=>b.updatedAt-a.updatedAt);
   return `<div class="flex between centeralign wrap gap12 mb16"><div class="section-title" style="margin:0">Old Refers (${mine.length})</div><button class="btn btn-primary btn-sm" onclick="go('new')">＋ New Refer</button></div>`
   +(mine.length ? '<div class="grid grid-3">'+mine.map(r=>refCardHTML(r,'rural')).join('')+'</div>' : '<div class="empty"><div class="ic">📭</div>No referrals yet. Tap <b>New Refer</b> above.</div>');
 }
@@ -1067,7 +1072,7 @@ function referTo(specId){
 }
 function vHistory(){
   const u = currentUser();
-  const list = db.referrals.filter(r=>r.ruralDoctorId===u.id && (r.status==='completed'||r.status==='declined')).sort((a,b)=>b.updatedAt-a.updatedAt);
+  const list = db.referrals.filter(r=>r.ruralDoctorId===u.id && !r.createdByAdmin && (r.status==='completed'||r.status==='declined')).sort((a,b)=>b.updatedAt-a.updatedAt);
   return `<div class="section-title">Referral History</div>`
   +(list.length ? '<div class="grid grid-3">'+list.map(r=>refCardHTML(r,'rural')).join('')+'</div>' : '<div class="empty"><div class="ic">🗂️</div>No history yet.</div>');
 }
@@ -1079,6 +1084,18 @@ function newDraft(){
 function vNewRef(){
   if(!state.draft) state.draft = newDraft();
   return plainFormHTML();
+}
+function vAdminNewRef(){
+  if(!state.draft) state.draft = newDraft();
+  const docs = db.users.filter(u=>u.role==='rural' && u.active!==false).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  if(!state.draft.adminDoctorId && docs.length) state.draft.adminDoctorId = docs[0].id;
+  const opts = docs.map(u=>`<option value="${u.id}" ${state.draft.adminDoctorId===u.id?'selected':''}>${esc(u.name)} — ${esc(u.qualification||'')}</option>`).join('');
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="section-title" style="margin:0 0 6px">Admin Referral — Doctor ki taraf se</div>
+    <div class="muted small" style="margin-bottom:10px">Ye referral select kiye gaye rural doctor ki taraf se specialist ko jayega, lekin <b>us doctor ke section me nahi dikhega</b>. Sirf Admin aur Specialist ko dikhega.</div>
+    <label class="label">Rural Doctor (jiski taraf se referral hai) <span class="req">*</span></label>
+    <select class="input" id="afDoctor" onchange="state.draft.adminDoctorId=this.value">${opts || '<option value="">— Pehle rural doctor add karo —</option>'}</select>
+  </div>` + plainFormHTML();
 }
 function plainFormHTML(){
   const d = state.draft, p = d.patient;
@@ -1237,15 +1254,18 @@ function submitReferral(){
   const d = state.draft; if(!d){ toast('Please fill the form first','error'); return; }
   if(!d.specialistId){ toast('Select a specialist doctor','error'); return; }
   const u = currentUser();
+  const isAdminRef = (u.role==='admin' && !!d.adminDoctorId);
+  if(u.role==='admin' && !d.adminDoctorId){ toast('Pehle rural doctor select karo (jiski taraf se referral hai)','error'); return; }
+  const forDoc = isAdminRef ? userById(d.adminDoctorId) : u;
   const c = cat(d.category);
   const sp = userById(d.specialistId);
   const ref = {
-    id:uid('ref'), refNo:nextRefNo(), ruralDoctorId:u.id, specialistId:d.specialistId,
+    id:uid('ref'), refNo:nextRefNo(), ruralDoctorId:forDoc.id, specialistId:d.specialistId, createdByAdmin:isAdminRef,
     patient:{name:d.patient.name.trim(), age:Number(d.patient.age), gender:d.patient.gender, mobile:normMobile(d.patient.mobile), address:d.patient.address.trim()},
     problemCategory:d.category, medicalDetails:d.medicalDetails, attachments:d.attachments,
     emergency:!!d.emergency, consent:!!d.consent, consentAt:now(), status:'pending',
     appointment:null, clinical:null, requestInfoMessage:'', declineReason:'', infoReplies:[],
-    timeline:[{status:'submitted', note:'Referral sent to '+sp.name+' ('+c.spec+')', by:u.name, at:now()}],
+    timeline:[{status:'submitted', note:'Referral sent to '+sp.name+' ('+c.spec+')'+(isAdminRef?' — Admin dwara, behalf of '+forDoc.name:''), by:isAdminRef?('Admin (behalf: '+forDoc.name+')'):u.name, at:now()}],
     createdAt:now(), updatedAt:now()
   };
   db.referrals.unshift(ref);
@@ -1253,8 +1273,8 @@ function submitReferral(){
   saveDB();
   state.draft = null;
   closeModal();
-  toast('Referred ✅ '+ref.refNo+' — see Old Refers','success');
-  go('my');
+  if(isAdminRef){ toast('Referred ✅ '+ref.refNo+' — Admin Referrals me dikhega (doctor ko nahi dikhega)','success'); go('referrals'); }
+  else { toast('Referred ✅ '+ref.refNo+' — see Old Refers','success'); go('my'); }
 }
 
 // ======================= SPECIALIST VIEWS =======================
@@ -1707,6 +1727,6 @@ setInterval(function () {
   }
 }, 3600000); // 1 ghanta
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a72600b7fcafad8b',t:'MTc5ODY4NTY5OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a72600b7fcafad8b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a72652e6184fc1cc',t:'MTc5ODY4OTA2NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a72652e6184fc1cc',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

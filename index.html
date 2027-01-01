@@ -338,6 +338,39 @@ select:focus,select.input:focus{ outline:none !important; border-color:#0D47A1 !
 select.input.big{ font-size:17px !important; padding-top:15px !important; padding-bottom:15px !important; }
 select option{ font-weight:700; color:#0D47A1; background:#ffffff; }
 select option:checked{ background:#1565C0; color:#ffffff; }
+
+/* ===== NAYA Custom Dropdown (simple wala nahi) ===== */
+.ssdd-wrap{position:relative;width:100%}
+select.ssdd-native{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;left:0;top:0}
+.ssdd-btn{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;font-family:inherit;font-weight:800;font-size:16px;color:#082B62;background:linear-gradient(180deg,#ffffff 0%,#E8F2FD 100%);border:3px solid #1565C0;border-radius:14px;padding:10px 12px 10px 14px;min-height:52px;cursor:pointer;text-align:left;box-shadow:0 4px 14px rgba(21,101,192,.25),inset 0 1px 0 #ffffff}
+.ssdd-btn.ssdd-big{font-size:17px;padding-top:12px;padding-bottom:12px}
+.ssdd-btn .ssdd-val{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ssdd-arrow{flex:0 0 auto;width:34px;height:34px;border-radius:9px;background:#1565C0;position:relative}
+.ssdd-arrow:after{content:'';position:absolute;left:10px;top:12px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #ffffff;transition:transform .2s}
+.ssdd-btn.ssdd-isopen .ssdd-arrow:after{transform:rotate(180deg)}
+#pfCatDD{position:relative}
+#pfCatDD.open .ssdd-arrow:after{transform:rotate(180deg)}
+.ssdd-ico{flex:0 0 auto;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:20px;background:#ffffff;border:2px solid #BBDEFB;border-radius:11px}
+.ssdd-panel{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;background:#ffffff;border:3px solid #1565C0;border-radius:16px;box-shadow:0 18px 44px rgba(8,43,98,.38);z-index:80;overflow:hidden}
+#pfCatDD.open .ssdd-panel{display:block}
+.ssdd-search{padding:10px;border-bottom:2px solid #E8F2FD;background:#F5F9FF}
+.ssdd-search input{width:100%;box-sizing:border-box;padding:11px 12px;border:2px solid #BBDEFB;border-radius:11px;font-family:inherit;font-weight:700;font-size:15px;color:#082B62;background:#ffffff;outline:none}
+.ssdd-search input:focus{border-color:#1565C0}
+.ssdd-list{max-height:296px;overflow-y:auto;padding:6px}
+.ssdd-opt{display:flex;align-items:center;gap:11px;padding:10px;border-radius:12px;cursor:pointer;border:2px solid transparent}
+.ssdd-opt:hover{background:#E8F2FD}
+.ssdd-opt.sel{background:#E8F2FD;border-color:#1565C0}
+.ssdd-ico2{width:42px;height:42px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:21px;background:#ffffff;border:2px solid #BBDEFB;border-radius:11px}
+.ssdd-optmain{flex:1;display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.ssdd-optmain b{font-size:15.5px;color:#082B62;font-weight:800}
+.ssdd-optmain small{font-size:12.5px;color:#5b7aa5;font-weight:700}
+.ssdd-check{color:#1565C0;font-size:20px;font-weight:900;opacity:0;flex:0 0 auto}
+.ssdd-opt.sel .ssdd-check{opacity:1}
+.ssdd-pop{position:fixed;z-index:999;background:#ffffff;border:3px solid #1565C0;border-radius:16px;box-shadow:0 18px 44px rgba(8,43,98,.40);overflow:hidden}
+.ssdd-poplist{max-height:302px;overflow-y:auto;padding:6px}
+.ssdd-popopt{padding:12px;border-radius:11px;font-weight:800;font-size:15px;color:#0D47A1;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ssdd-popopt:hover{background:#E8F2FD}
+.ssdd-popopt.sel{background:#1565C0;color:#ffffff}
 </style>
 </head>
 <body>
@@ -623,8 +656,7 @@ function toast(msg, type){
   root.appendChild(el);
   setTimeout(()=>{ el.style.opacity='0'; setTimeout(()=>el.remove(), 300); }, 2800);
 }
-function openModal(html, wide){ $('#modal-root').innerHTML = '<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal'+(wide?' wide':'')+'">'+html+'</div></div>'; }
-function closeModal(){ $('#modal-root').innerHTML=''; }
+function openModal(html, wide){ $('#modal-root').innerHTML = '<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal'+(wide?' wide':'')+'">'+html+'</div></div>'; ssEnhanceSelects(document.getElementById('modal-root')); } function closeModal(){ ssddClosePop(); $('#modal-root').innerHTML=''; }
 
 // ======================= Global State =======================
 const state = { view:'dashboard', draft:null, ruralQ:'', myTab:'all', inboxTab:'all',
@@ -645,8 +677,7 @@ function renderView(){
   if(u.role === 'admin') html = adminViewHTML(state.view);
   else if(u.role === 'rural') html = ruralViewHTML(state.view);
   else html = specViewHTML(state.view);
-  el.innerHTML = html;
-}
+  el.innerHTML = html; ssEnhanceSelects(el); }
 function appShellHTML(u){
   const nav = NAV[u.role].map(function(n){
     return '<div class="nav-item '+(state.view===n[0]?'active':'')+'" onclick="go(\''+n[0]+'\')"><span>'+n[1]+'</span><span>'+n[2]+'</span></div>';
@@ -1125,6 +1156,71 @@ function vAdminNewRef(){
     <select class="input" id="afDoctor" onchange="state.draft.adminDoctorId=this.value">${opts || '<option value="">— Pehle rural doctor add karo —</option>'}</select>
   </div>` + plainFormHTML();
 }
+
+// ================= NEW Custom Dropdown (simple native dropdown nahi — naya stylish dropdown) =================
+function ssddCloseCat(){ const w=document.getElementById('pfCatDD'); if(w) w.classList.remove('open'); }
+function toggleCatDD(ev){ if(ev) ev.stopPropagation(); const w=document.getElementById('pfCatDD'); if(w) w.classList.toggle('open'); }
+function filterCatDD(inp){ const q=inp.value.trim().toLowerCase(); document.querySelectorAll('#pfCatList .ssdd-opt').forEach(function(el){ el.style.display=(!q||(el.getAttribute('data-search')||'').indexOf(q)>-1)?'':'none'; }); }
+function pickProblemType(key){
+  const d=state.draft; if(!d) return;
+  const c=cat(key); if(!c) return;
+  d.category=key; d.specialistId=null;
+  const val=document.getElementById('pfCatVal'); if(val) val.textContent=c.label;
+  const ico=document.getElementById('pfCatIco'); if(ico) ico.textContent=c.icon;
+  const hid=document.getElementById('pfDisease'); if(hid) hid.value=c.label;
+  const hint=document.getElementById('disHint'); if(hint) hint.textContent='✓ '+c.label+' — related doctors listed below';
+  document.querySelectorAll('#pfCatList .ssdd-opt').forEach(function(el){ el.classList.toggle('sel', el.getAttribute('data-key')===key); });
+  ssddCloseCat();
+  const sec=document.getElementById('specSec'); if(sec){ sec.innerHTML=specSecHTML(key); ssEnhanceSelects(sec); }
+}
+function ssddClosePop(){ const p=document.getElementById('ssddPop'); if(p) p.remove(); document.querySelectorAll('.ssdd-sbtn.ssdd-isopen').forEach(function(b){ b.classList.remove('ssdd-isopen'); }); }
+function ssddOpenPop(btn, sel){
+  ssddClosePop();
+  const pop=document.createElement('div'); pop.id='ssddPop'; pop.className='ssdd-pop';
+  const opts=Array.prototype.slice.call(sel.options);
+  pop.innerHTML=(opts.length>7?'<div class="ssdd-search"><input id="ssddPopSearch" placeholder="Search karein..." autocomplete="off"></div>':'')+'<div class="ssdd-poplist"></div>';
+  const list=pop.querySelector('.ssdd-poplist');
+  if(!opts.length) list.innerHTML='<div class="ssdd-popopt">No options</div>';
+  opts.forEach(function(o){
+    const row=document.createElement('div'); row.className='ssdd-popopt'+(o.value===sel.value?' sel':''); row.setAttribute('data-text',o.textContent.trim().toLowerCase());
+    const sp=document.createElement('span'); sp.textContent=o.textContent.trim(); row.appendChild(sp);
+    if(o.value===sel.value){ const ck=document.createElement('span'); ck.textContent='✓'; row.appendChild(ck); }
+    row.addEventListener('click',function(e){ e.stopPropagation(); const v=o.value; ssddClosePop(); sel.value=v; sel.dispatchEvent(new Event('change',{bubbles:true})); });
+    list.appendChild(row);
+  });
+  document.body.appendChild(pop);
+  const si=pop.querySelector('#ssddPopSearch');
+  if(si) si.addEventListener('input',function(){ const q=si.value.trim().toLowerCase(); list.querySelectorAll('.ssdd-popopt').forEach(function(r){ r.style.display=(!q||(r.getAttribute('data-text')||'').indexOf(q)>-1)?'':'none'; }); });
+  const r=btn.getBoundingClientRect();
+  pop.style.width=r.width+'px'; pop.style.left=r.left+'px';
+  const ph=Math.min(pop.offsetHeight,320);
+  if(r.bottom+8+ph>window.innerHeight && r.top-8-ph>0){ pop.style.top=(r.top-ph-8)+'px'; } else { pop.style.top=(r.bottom+8)+'px'; }
+  btn.classList.add('ssdd-isopen');
+}
+function ssEnhanceSelects(scope){
+  const root=(scope&&scope.querySelectorAll)?scope:document;
+  root.querySelectorAll('select.input').forEach(function(sel){
+    if(sel.dataset.ssdd) return; sel.dataset.ssdd='1';
+    const wrap=document.createElement('div'); wrap.className='ssdd-wrap';
+    const btn=document.createElement('button'); btn.type='button'; btn.className='ssdd-btn ssdd-sbtn'+(sel.classList.contains('big')?' ssdd-big':'');
+    btn.innerHTML='<span class="ssdd-val"></span><span class="ssdd-arrow"></span>';
+    sel.parentNode.insertBefore(wrap,sel); wrap.appendChild(sel); wrap.appendChild(btn);
+    sel.classList.add('ssdd-native');
+    const upd=function(){ const o=sel.options[sel.selectedIndex]; btn.querySelector('.ssdd-val').textContent=o?o.textContent.trim():'Select karein'; };
+    upd();
+    sel.addEventListener('change',upd);
+    btn.addEventListener('click',function(e){ e.stopPropagation(); if(document.getElementById('ssddPop')&&btn.classList.contains('ssdd-isopen')){ ssddClosePop(); return; } ssddOpenPop(btn,sel); });
+  });
+}
+document.addEventListener('click',function(e){
+  const t=e.target;
+  if(!t.closest||!t.closest('#pfCatDD')) ssddCloseCat();
+  if(!t.closest||(!t.closest('#ssddPop')&&!t.closest('.ssdd-sbtn'))) ssddClosePop();
+});
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ ssddClosePop(); ssddCloseCat(); } });
+window.addEventListener('resize',function(){ ssddClosePop(); });
+window.addEventListener('scroll',function(e){ const t=e.target; if(t&&t.closest&&(t.closest('#ssddPop')||t.closest('.ssdd-list'))) return; ssddClosePop(); },{capture:true,passive:true});
+
 function plainFormHTML(){
   const d = state.draft, p = d.patient;
   const opts = CATEGORIES.map(c=>`<option value="${esc(c.label)}">${esc(c.label)}</option>`).join('');
@@ -1146,12 +1242,21 @@ function plainFormHTML(){
    <div class="opt-toggle" onclick="toggleAddr()">➕ Add Address (optional)</div>
    <div id="addrWrap" style="display:none"><input class="input" id="pfAddr" value="${esc(p.address)}" oninput="state.draft.patient.address=this.value" placeholder="Village / city address"></div>
 
-   <label class="label" style="margin-top:14px">Illness / Problem <span class="req">*</span> <span class="muted small">(pick from dropdown or type to search)</span></label>
-   <input class="input big" id="pfDisease" list="dlDisease" value="${d.category?esc(cat(d.category).label):''}" placeholder="e.g. heart, skin, bone, child..." oninput="onDiseaseInput(this)" autocomplete="off">
-   <datalist id="dlDisease">${opts}</datalist>
-   <div id="disHint" class="muted small" style="margin:4px 0 0"></div>
-
-   <div id="specSec">${d.category ? specSecHTML(d.category) : ''}</div>
+   <label class="label" style="margin-top:14px">Illness / Problem Type <span class="req">*</span> <span class="muted small">(tap karein, list me se select karein)</span></label>
+    <div class="ssdd" id="pfCatDD">
+      <button type="button" class="ssdd-btn" onclick="toggleCatDD(event)">
+        <span class="ssdd-ico" id="pfCatIco">${d.category?cat(d.category).icon:'🩺'}</span>
+        <span class="ssdd-val" id="pfCatVal">${d.category?esc(cat(d.category).label):'Problem select karein'}</span>
+        <span class="ssdd-arrow"></span>
+      </button>
+      <div class="ssdd-panel">
+        <div class="ssdd-search"><input id="pfCatSearch" placeholder="🔍 Problem search karein (optional)" oninput="filterCatDD(this)" autocomplete="off"></div>
+        <div class="ssdd-list" id="pfCatList">${CATEGORIES.map(c=>{const n=db.users.filter(u=>u.role==='specialist'&&u.specialty===c.key).length;const sel=d.category===c.key;return `<div class="ssdd-opt ${sel?'sel':''}" data-key="${c.key}" data-search="${esc((c.label+' '+c.specialty+' '+c.spec).toLowerCase())}" onclick="pickProblemType('${c.key}')"><span class="ssdd-ico2">${c.icon}</span><span class="ssdd-optmain"><b>${esc(c.label)}</b><small>${esc(c.spec)} • ${n} doctors</small></span><span class="ssdd-check">✓</span></div>`;}).join('')}</div>
+      </div>
+    </div>
+    <input type="hidden" id="pfDisease" value="${d.category?esc(cat(d.category).label):''}">
+    <div id="disHint" class="muted small" style="margin:4px 0 0"></div>
+    <div id="specSec">${d.category ? specSecHTML(d.category) : ''}</div>
 
    <button class="btn btn-primary btn-block" style="margin-top:18px;height:50px;font-size:17px" onclick="openConfirmModal()">Send Referral</button>
   </div>`;
@@ -1181,7 +1286,7 @@ function onDiseaseInput(inp){
   const hint = document.getElementById('disHint');
   if(hint) hint.textContent = inp.value.trim() ? (m ? ('✓ ' + m.label + ' — related doctors listed below') : 'No illness matched — type like "heart", "skin", "bone", "child" or pick from the dropdown') : '';
   const sec = document.getElementById('specSec');
-  if(sec) sec.innerHTML = m ? specSecHTML(m.key) : '';
+  if(sec){ sec.innerHTML = m ? specSecHTML(m.key) : ''; ssEnhanceSelects(sec); }
 }
 function specSecHTML(catKey){
   const d = state.draft;
@@ -1756,5 +1861,5 @@ setInterval(function () {
 }, 3600000); // 1 ghanta
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a72794327e7aedd1',t:'MTc5ODcwMjIyNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a72794327e7aedd1',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a73332b9c855a46b',t:'MTc5ODgyNDA2Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a73332b9c855a46b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

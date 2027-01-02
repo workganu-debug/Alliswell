@@ -664,7 +664,7 @@ function openModal(html, wide){ $('#modal-root').innerHTML = '<div class="modal-
 // ======================= Global State =======================
 const state = { view:'dashboard', draft:null, ruralQ:'', myTab:'all', inboxTab:'all',
   specFilter:{q:'', cat:'all', city:'all', avail:'all'},
-  adminRefs:{q:'', status:'all', emergency:'all', category:'all', from:'', to:''} };
+  adminRefs:{q:'', status:'all', emergency:'all', category:'all', from:'', to:'', spec:'all', rural:'all'} };
 
 // ======================= Navigation & Shell =======================
 function go(view){ state.view = view; render(); window.scrollTo(0,0); }
@@ -885,6 +885,8 @@ function adminRefRowsHTML(){
   if(f.category !== 'all') list = list.filter(r=>r.problemCategory === f.category);
   if(f.from) list = list.filter(r=>r.createdAt >= new Date(f.from+'T00:00:00').getTime());
   if(f.to) list = list.filter(r=>r.createdAt <= new Date(f.to+'T23:59:59').getTime());
+  if(f.spec && f.spec !== 'all') list = list.filter(r=>r.specialistId === f.spec);
+  if(f.rural && f.rural !== 'all') list = list.filter(r=>r.ruralDoctorId === f.rural);
   if(!list.length) return '<tr><td colspan="9" class="center muted" style="padding:24px">No referrals found</td></tr>';
   return list.map(r=>{
     const rd = userById(r.ruralDoctorId), sp = userById(r.specialistId);
@@ -902,6 +904,8 @@ function adminRefFilteredList(){
   if(f.category !== 'all') list = list.filter(r=>r.problemCategory === f.category);
   if(f.from) list = list.filter(r=>r.createdAt >= new Date(f.from+'T00:00:00').getTime());
   if(f.to) list = list.filter(r=>r.createdAt <= new Date(f.to+'T23:59:59').getTime());
+  if(f.spec && f.spec !== 'all') list = list.filter(r=>r.specialistId === f.spec);
+  if(f.rural && f.rural !== 'all') list = list.filter(r=>r.ruralDoctorId === f.rural);
   return list;
 }
 function exportAdminRefsCSV(){
@@ -923,11 +927,13 @@ function vAdminRefs(){
   const f = state.adminRefs;
   const catOpts = '<option value="all">Saari problems</option>' + CATEGORIES.map(c=>`<option value="${c.key}" ${f.category===c.key?'selected':''}>${c.label}</option>`).join('');
   const statusOpts = '<option value="all">Saare status</option>' + Object.keys(STATUS).map(k=>`<option value="${k}" ${f.status===k?'selected':''}>${STATUS[k].label}</option>`).join('');
+  const specOpts = '<option value="all">Specialist: Saare</option>' + db.users.filter(u=>u.role==='specialist'&&u.active).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>`<option value="${u.id}" ${f.spec===u.id?'selected':''}>${esc(u.name)}</option>`).join('');
+  const ruralOpts = '<option value="all">Rural Doctor (through): Saare</option>' + db.users.filter(u=>u.role==='rural'&&u.active).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>`<option value="${u.id}" ${f.rural===u.id?'selected':''}>${esc(u.name)}</option>`).join('');
   return `<div class="section-title">Saare Referrals (Monitor)</div>`
   +`<div class="filter-bar"><input class="input" style="min-width:200px" placeholder="🔍 Ref no / patient naam" value="${esc(f.q)}" oninput="state.adminRefs.q=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`
   +`<select class="input" onchange="state.adminRefs.status=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${statusOpts}</select>`
   +`<select class="input" onchange="state.adminRefs.emergency=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()"><option value="all">Emergency: All</option><option value="yes" ${f.emergency==='yes'?'selected':''}>🚨 Emergency only</option></select>`
-  +`<select class="input" onchange="state.adminRefs.category=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${catOpts}</select>`+`<input class="input" type="date" id="arfFrom" title="From date" value="${esc(f.from||'')}" onchange="state.adminRefs.from=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<input class="input" type="date" id="arfTo" title="To date" value="${esc(f.to||'')}" onchange="state.adminRefs.to=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<button class="btn btn-primary" onclick="exportAdminRefsCSV()">📥 List Download (CSV)</button></div>`
+  +`<select class="input" onchange="state.adminRefs.category=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${catOpts}</select>`+`<select class="input" id="arfSpec" onchange="state.adminRefs.spec=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${specOpts}</select>`+`<select class="input" id="arfRural" onchange="state.adminRefs.rural=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${ruralOpts}</select>`+`<input class="input" type="date" id="arfFrom" title="From date" value="${esc(f.from||'')}" onchange="state.adminRefs.from=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<input class="input" type="date" id="arfTo" title="To date" value="${esc(f.to||'')}" onchange="state.adminRefs.to=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<button class="btn btn-primary" onclick="exportAdminRefsCSV()">📥 List Download (CSV)</button></div>`
   +`<div class="table-wrap"><table class="table"><thead><tr><th>Ref No</th><th>Patient</th><th>Problem</th><th>Rural Doctor</th><th>Specialist</th><th>Status</th><th>Emergency</th><th>Date</th><th>View</th></tr></thead><tbody id="adminRefRows">${adminRefRowsHTML()}</tbody></table></div>`;
 }
 
@@ -1897,5 +1903,5 @@ setInterval(function () {
 }, 3600000); // 1 ghanta
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a737de654d237b3d',t:'MTc5ODg3MzAzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a737de654d237b3d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a73832c00d0d1f0a',t:'MTc5ODg3NjQ5Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a73832c00d0d1f0a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

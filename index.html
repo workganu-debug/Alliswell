@@ -1224,12 +1224,14 @@ function pickProblemType(key){
   ssddCloseCat();
   const sec=document.getElementById('specSec'); if(sec){ sec.innerHTML=specSecHTML(key); ssEnhanceSelects(sec); requestAnimationFrame(function(){ try{ var r=sec.getBoundingClientRect(); var ty=Math.max(0, window.scrollY + r.top + r.height/2 - window.innerHeight*0.72); window.scrollTo({top:ty,behavior:'smooth'}); }catch(e){} }); }
 }
-function ssddClosePop(){ const p=document.getElementById('ssddPop'); if(p) p.remove(); document.querySelectorAll('.ssdd-sbtn.ssdd-isopen').forEach(function(b){ b.classList.remove('ssdd-isopen'); }); }
+function ssddClosePop(){ ssddPopBtn=null; const p=document.getElementById('ssddPop'); if(p) p.remove(); document.querySelectorAll('.ssdd-sbtn.ssdd-isopen').forEach(function(b){ b.classList.remove('ssdd-isopen'); }); }
+var ssddPopBtn=null;
+function ssddPlacePop(){ const pop=document.getElementById('ssddPop'); if(!pop||!ssddPopBtn) return; const r=ssddPopBtn.getBoundingClientRect(); pop.style.width=r.width+'px'; pop.style.left=r.left+'px'; const ph=Math.min(pop.offsetHeight,320); if(r.bottom+8+ph>window.innerHeight && r.top-8-ph>0){ pop.style.top=(r.top-ph-8)+'px'; } else { pop.style.top=(r.bottom+8)+'px'; } }
 function ssddOpenPop(btn, sel){
   ssddClosePop();
   const pop=document.createElement('div'); pop.id='ssddPop'; pop.className='ssdd-pop';
   const opts=Array.prototype.slice.call(sel.options);
-  pop.innerHTML=(opts.length>7?'<div class="ssdd-search"><input id="ssddPopSearch" placeholder="Search karein..." autocomplete="off"></div>':'')+'<div class="ssdd-poplist"></div>';
+  pop.innerHTML=(opts.length>3?'<div class="ssdd-search"><input id="ssddPopSearch" placeholder="Search karein..." autocomplete="off"></div>':'')+'<div class="ssdd-poplist"></div>';
   const list=pop.querySelector('.ssdd-poplist');
   if(!opts.length) list.innerHTML='<div class="ssdd-popopt">No options</div>';
   opts.forEach(function(o){
@@ -1242,11 +1244,8 @@ function ssddOpenPop(btn, sel){
   document.body.appendChild(pop);
   const si=pop.querySelector('#ssddPopSearch');
   if(si) si.addEventListener('input',function(){ const q=si.value.trim().toLowerCase(); list.querySelectorAll('.ssdd-popopt').forEach(function(r){ r.style.display=(!q||(r.getAttribute('data-text')||'').indexOf(q)>-1)?'':'none'; }); });
-  const r=btn.getBoundingClientRect();
-  pop.style.width=r.width+'px'; pop.style.left=r.left+'px';
-  const ph=Math.min(pop.offsetHeight,320);
-  if(r.bottom+8+ph>window.innerHeight && r.top-8-ph>0){ pop.style.top=(r.top-ph-8)+'px'; } else { pop.style.top=(r.bottom+8)+'px'; }
-  btn.classList.add('ssdd-isopen');
+  ssddPopBtn=btn; ssddPlacePop();
+  btn.classList.add('ssdd-isopen'); if(si){ try{ si.focus({preventScroll:true}); }catch(e){} }
 }
 function ssEnhanceSelects(scope){
   const root=(scope&&scope.querySelectorAll)?scope:document;
@@ -1269,8 +1268,8 @@ document.addEventListener('click',function(e){
   if(!t.closest||(!t.closest('#ssddPop')&&!t.closest('.ssdd-sbtn'))) ssddClosePop();
 });
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ ssddClosePop(); ssddCloseCat(); } });
-window.addEventListener('resize',function(){ ssddClosePop(); const w=document.getElementById('pfCatDD'); if(w&&w.classList.contains('open')) ssddPlaceCatPanel(); });
-window.addEventListener('scroll',function(e){ const t=e.target; if(t&&t.closest&&(t.closest('#ssddPop')||t.closest('.ssdd-list'))) return; ssddClosePop(); },{capture:true,passive:true});
+window.addEventListener('resize',function(){ ssddPlacePop(); const w=document.getElementById('pfCatDD'); if(w&&w.classList.contains('open')) ssddPlaceCatPanel(); });
+window.addEventListener('scroll',function(e){ if(document.activeElement && document.activeElement.id==='ssddPopSearch') return; const t=e.target; if(t&&t.closest&&(t.closest('#ssddPop')||t.closest('.ssdd-list'))) return; ssddClosePop(); },{capture:true,passive:true});
 
 function plainFormHTML(){
   const d = state.draft, p = d.patient;
@@ -1903,5 +1902,5 @@ setInterval(function () {
 }, 3600000); // 1 ghanta
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a73832c00d0d1f0a',t:'MTc5ODg3NjQ5Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a73832c00d0d1f0a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a738400beee8a6ec',t:'MTc5ODg3NzAzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a738400beee8a6ec',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

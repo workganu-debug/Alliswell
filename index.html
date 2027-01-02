@@ -664,7 +664,7 @@ function openModal(html, wide){ $('#modal-root').innerHTML = '<div class="modal-
 // ======================= Global State =======================
 const state = { view:'dashboard', draft:null, ruralQ:'', myTab:'all', inboxTab:'all',
   specFilter:{q:'', cat:'all', city:'all', avail:'all'},
-  adminRefs:{q:'', status:'all', emergency:'all', category:'all'} };
+  adminRefs:{q:'', status:'all', emergency:'all', category:'all', from:'', to:''} };
 
 // ======================= Navigation & Shell =======================
 function go(view){ state.view = view; render(); window.scrollTo(0,0); }
@@ -701,7 +701,7 @@ function appShellHTML(u){
     +'<div class="side-logo"><span class="logo-ic" style="background:#fff;color:#c62828">✚</span><span>SehatSetu</span></div>'
     +sideUser
     +navHtml
-    +'<div class="side-logout"><div id="ssSyncState" style="color:#90CAF9;font-size:11px;text-align:center;margin:6px 0">☁️ Supabase…</div><button class="btn btn-block" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.25)" onclick="doLogout()">Logout</button></div>'
+    +'<div class="side-logout"><button class="btn btn-block" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.25)" onclick="doLogout()">Logout</button></div>'
     +'</aside>'
     +'<div class="main">'
     +'<header class="topbar"><div class="topbar-left">'+backBtn+'<div class="topbar-title">'+(VIEW_TITLES[state.view]||'Dashboard')+'</div></div>'
@@ -883,12 +883,42 @@ function adminRefRowsHTML(){
   if(f.status !== 'all') list = list.filter(r=>r.status === f.status);
   if(f.emergency === 'yes') list = list.filter(r=>r.emergency);
   if(f.category !== 'all') list = list.filter(r=>r.problemCategory === f.category);
+  if(f.from) list = list.filter(r=>r.createdAt >= new Date(f.from+'T00:00:00').getTime());
+  if(f.to) list = list.filter(r=>r.createdAt <= new Date(f.to+'T23:59:59').getTime());
   if(!list.length) return '<tr><td colspan="9" class="center muted" style="padding:24px">No referrals found</td></tr>';
   return list.map(r=>{
     const rd = userById(r.ruralDoctorId), sp = userById(r.specialistId);
     return `<tr><td><b>${esc(r.refNo)}</b></td><td>${esc(r.patient.name)}<div class="muted small">${esc(r.patient.mobile)}</div></td><td>${cat(r.problemCategory).icon} ${esc(cat(r.problemCategory).label)}</td><td>${esc(rd?rd.name:'—')}</td><td>${esc(sp?sp.name:'—')}</td><td>${statusBadge(r.status)}</td><td>${r.emergency?emgBadge():'<span class="muted">—</span>'}</td><td>${fmtD(r.createdAt)}</td><td><button class="btn btn-sm btn-outline" onclick="openReferralModal('${r.id}')">View</button></td></tr>`;
   }).join('');
 }
+
+function adminRefFilteredList(){
+  const f = state.adminRefs;
+  let list = db.referrals.slice().sort((a,b)=>b.updatedAt-a.updatedAt);
+  const q = (f.q||'').toLowerCase();
+  if(q) list = list.filter(r=>r.refNo.toLowerCase().includes(q) || r.patient.name.toLowerCase().includes(q));
+  if(f.status !== 'all') list = list.filter(r=>r.status === f.status);
+  if(f.emergency === 'yes') list = list.filter(r=>r.emergency);
+  if(f.category !== 'all') list = list.filter(r=>r.problemCategory === f.category);
+  if(f.from) list = list.filter(r=>r.createdAt >= new Date(f.from+'T00:00:00').getTime());
+  if(f.to) list = list.filter(r=>r.createdAt <= new Date(f.to+'T23:59:59').getTime());
+  return list;
+}
+function exportAdminRefsCSV(){
+  const list = adminRefFilteredList();
+  const escCsv = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; };
+  const lines = [['Ref No','Date','Patient','Age','Gender','Address','Problem','Rural Doctor','Specialist','Status','Emergency','Created By'].join(',')];
+  list.forEach(r=>{
+    const rd = userById(r.ruralDoctorId), sp = userById(r.specialistId);
+    lines.push([r.refNo, fmtD(r.createdAt), r.patient.name, r.patient.age, r.patient.gender, r.patient.address||'', cat(r.problemCategory).label, rd?rd.name:'', sp?sp.name:'', STATUS[r.status]?STATUS[r.status].label:r.status, r.emergency?'Yes':'No', r.createdByAdmin?'Admin':'Doctor'].map(escCsv).join(','));
+  });
+  const blob = new Blob(['\ufeff' + lines.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'SehatSetu-Referrals.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('List download ho gayi (' + list.length + ' referrals)', 'success');
+}
+
 function vAdminRefs(){
   const f = state.adminRefs;
   const catOpts = '<option value="all">Saari problems</option>' + CATEGORIES.map(c=>`<option value="${c.key}" ${f.category===c.key?'selected':''}>${c.label}</option>`).join('');
@@ -897,7 +927,7 @@ function vAdminRefs(){
   +`<div class="filter-bar"><input class="input" style="min-width:200px" placeholder="🔍 Ref no / patient naam" value="${esc(f.q)}" oninput="state.adminRefs.q=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`
   +`<select class="input" onchange="state.adminRefs.status=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${statusOpts}</select>`
   +`<select class="input" onchange="state.adminRefs.emergency=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()"><option value="all">Emergency: All</option><option value="yes" ${f.emergency==='yes'?'selected':''}>🚨 Emergency only</option></select>`
-  +`<select class="input" onchange="state.adminRefs.category=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${catOpts}</select></div>`
+  +`<select class="input" onchange="state.adminRefs.category=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${catOpts}</select>`+`<input class="input" type="date" id="arfFrom" title="From date" value="${esc(f.from||'')}" onchange="state.adminRefs.from=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<input class="input" type="date" id="arfTo" title="To date" value="${esc(f.to||'')}" onchange="state.adminRefs.to=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<button class="btn btn-primary" onclick="exportAdminRefsCSV()">📥 List Download (CSV)</button></div>`
   +`<div class="table-wrap"><table class="table"><thead><tr><th>Ref No</th><th>Patient</th><th>Problem</th><th>Rural Doctor</th><th>Specialist</th><th>Status</th><th>Emergency</th><th>Date</th><th>View</th></tr></thead><tbody id="adminRefRows">${adminRefRowsHTML()}</tbody></table></div>`;
 }
 
@@ -1866,6 +1896,6 @@ setInterval(function () {
   }
 }, 3600000); // 1 ghanta
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7337a87e9b0c508',t:'MTc5ODgyNzAwNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7337a87e9b0c508',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a737de654d237b3d',t:'MTc5ODg3MzAzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a737de654d237b3d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

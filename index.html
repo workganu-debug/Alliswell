@@ -353,6 +353,9 @@ select.ssdd-native{position:absolute;opacity:0;width:1px;height:1px;pointer-even
 .ssdd-ico{flex:0 0 auto;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:20px;background:#ffffff;border:2px solid #BBDEFB;border-radius:11px}
 .ssdd-panel{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;background:#ffffff;border:3px solid #1565C0;border-radius:16px;box-shadow:0 18px 44px rgba(8,43,98,.38);z-index:80;overflow:hidden}
 #pfCatDD.open .ssdd-panel{display:block}
+.ssdd-panel.up{top:auto;bottom:calc(100% + 8px)}
+/* specialist section centre me lane ke liye form ke neeche jagah */
+.plain-form{padding-bottom:48vh}
 .ssdd-search{padding:10px;border-bottom:2px solid #E8F2FD;background:#F5F9FF}
 .ssdd-search input{width:100%;box-sizing:border-box;padding:11px 12px;border:2px solid #BBDEFB;border-radius:11px;font-family:inherit;font-weight:700;font-size:15px;color:#082B62;background:#ffffff;outline:none}
 .ssdd-search input:focus{border-color:#1565C0}
@@ -1159,7 +1162,19 @@ function vAdminNewRef(){
 
 // ================= NEW Custom Dropdown (simple native dropdown nahi — naya stylish dropdown) =================
 function ssddCloseCat(){ const w=document.getElementById('pfCatDD'); if(w) w.classList.remove('open'); }
-function toggleCatDD(ev){ if(ev) ev.stopPropagation(); const w=document.getElementById('pfCatDD'); if(w) w.classList.toggle('open'); }
+function toggleCatDD(ev){ if(ev) ev.stopPropagation(); const w=document.getElementById('pfCatDD'); if(!w) return; w.classList.toggle('open'); if(w.classList.contains('open')) ssddPlaceCatPanel(); }
+function ssddPlaceCatPanel(){
+  const w=document.getElementById('pfCatDD'); if(!w) return;
+  const panel=w.querySelector('.ssdd-panel'); const btn=w.querySelector('.ssdd-btn'); const list=w.querySelector('.ssdd-list'); const search=w.querySelector('.ssdd-search');
+  if(!panel||!btn) return;
+  panel.classList.remove('up'); if(list) list.style.maxHeight='';
+  const r=btn.getBoundingClientRect();
+  const panelH=panel.offsetHeight||380;
+  const below=window.innerHeight-r.bottom, above=r.top;
+  let avail;
+  if(below<panelH+18 && above>below){ panel.classList.add('up'); avail=above-18; } else { avail=below-18; }
+  if(list){ const sH=search?search.offsetHeight:64; const mh=Math.max(110,Math.min(296,avail-sH-14)); list.style.maxHeight=mh+'px'; }
+}
 function filterCatDD(inp){ const q=inp.value.trim().toLowerCase(); document.querySelectorAll('#pfCatList .ssdd-opt').forEach(function(el){ el.style.display=(!q||(el.getAttribute('data-search')||'').indexOf(q)>-1)?'':'none'; }); }
 function pickProblemType(key){
   const d=state.draft; if(!d) return;
@@ -1171,7 +1186,7 @@ function pickProblemType(key){
   const hint=document.getElementById('disHint'); if(hint) hint.textContent='✓ '+c.label+' — related doctors listed below';
   document.querySelectorAll('#pfCatList .ssdd-opt').forEach(function(el){ el.classList.toggle('sel', el.getAttribute('data-key')===key); });
   ssddCloseCat();
-  const sec=document.getElementById('specSec'); if(sec){ sec.innerHTML=specSecHTML(key); ssEnhanceSelects(sec); }
+  const sec=document.getElementById('specSec'); if(sec){ sec.innerHTML=specSecHTML(key); ssEnhanceSelects(sec); requestAnimationFrame(function(){ try{ var r=sec.getBoundingClientRect(); var ty=Math.max(0, window.scrollY + r.top + r.height/2 - window.innerHeight*0.72); window.scrollTo({top:ty,behavior:'smooth'}); }catch(e){} }); }
 }
 function ssddClosePop(){ const p=document.getElementById('ssddPop'); if(p) p.remove(); document.querySelectorAll('.ssdd-sbtn.ssdd-isopen').forEach(function(b){ b.classList.remove('ssdd-isopen'); }); }
 function ssddOpenPop(btn, sel){
@@ -1218,7 +1233,7 @@ document.addEventListener('click',function(e){
   if(!t.closest||(!t.closest('#ssddPop')&&!t.closest('.ssdd-sbtn'))) ssddClosePop();
 });
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ ssddClosePop(); ssddCloseCat(); } });
-window.addEventListener('resize',function(){ ssddClosePop(); });
+window.addEventListener('resize',function(){ ssddClosePop(); const w=document.getElementById('pfCatDD'); if(w&&w.classList.contains('open')) ssddPlaceCatPanel(); });
 window.addEventListener('scroll',function(e){ const t=e.target; if(t&&t.closest&&(t.closest('#ssddPop')||t.closest('.ssdd-list'))) return; ssddClosePop(); },{capture:true,passive:true});
 
 function plainFormHTML(){
@@ -1236,13 +1251,9 @@ function plainFormHTML(){
     <div class="gbtns">${gbtn('Male','Male')}${gbtn('Female','Female')}${gbtn('Other','Other')}</div></div>
    </div>
 
-   <label class="label">Mobile Number <span class="req">*</span></label>
-   <input class="input big" id="pfMobile" inputmode="numeric" value="${esc(p.mobile)}" oninput="state.draft.patient.mobile=this.value" placeholder="10-digit mobile number">
-
-   <div class="opt-toggle" onclick="toggleAddr()">➕ Add Address (optional)</div>
-   <div id="addrWrap" style="display:none"><input class="input" id="pfAddr" value="${esc(p.address)}" oninput="state.draft.patient.address=this.value" placeholder="Village / city address"></div>
-
-   <label class="label" style="margin-top:14px">Illness / Problem Type <span class="req">*</span> <span class="muted small">(tap karein, list me se select karein)</span></label>
+   <label class="label">Address <span class="muted small">(optional)</span></label>
+    <input class="input big" id="pfAddr" value="${esc(p.address)}" oninput="state.draft.patient.address=this.value" placeholder="Village / city address (optional)">
+    <label class="label" style="margin-top:14px">Illness / Problem Type <span class="req">*</span> <span class="muted small">(tap karein, list me se select karein)</span></label>
     <div class="ssdd" id="pfCatDD">
       <button type="button" class="ssdd-btn" onclick="toggleCatDD(event)">
         <span class="ssdd-ico" id="pfCatIco">${d.category?cat(d.category).icon:'🩺'}</span>
@@ -1294,24 +1305,20 @@ function specSecHTML(catKey){
   let opts = '<option value="">— Select Doctor —</option>';
   list.forEach(function(s){
     const h = hospById(s.hospitalId);
-    opts += `<option value="${s.id}" ${d.specialistId===s.id?'selected':''}>${esc(s.name)} — ${esc(h?h.name+', ':'')}${esc(s.city||'')} (${s.experience} yrs, ${esc(s.availability)})</option>`;
+    opts += `<option value="${s.id}" ${d.specialistId===s.id?'selected':''}>${esc(s.name)} — ${esc(h?h.name+', ':'')}${esc(s.city||'')}</option>`;
   });
   if(!list.length) opts = '<option value="">No specialist available for this illness</option>';
   return `<label class="label" style="margin-top:14px">Specialist Doctor <span class="req">*</span> <span class="muted small">(only ${esc(cat(catKey).spec)} shown)</span></label>
   <select class="input big" id="specSel" onchange="onSpecPick(this.value)">${opts}</select>`;
 }
-function onSpecPick(v){
-  const d = state.draft; if(!d) return;
-  d.specialistId = v || null;
-  if(v) openConfirmModal();
-}
+function onSpecPick(v){ const d=state.draft; if(!d) return; d.specialistId=v||null; }
 function openConfirmModal(){
   const d = state.draft; if(!d) return;
   const miss = [];
   if(!d.patient.name.trim()) miss.push('Name');
   if(!validAge(d.patient.age)) miss.push('Age');
   if(!d.patient.gender) miss.push('Gender');
-  if(!validMobile(d.patient.mobile)) miss.push('Mobile (10 digits)');
+  
   if(!d.category) miss.push('Illness');
   if(!d.specialistId) miss.push('Specialist Doctor');
   if(miss.length){ toast('Please fill: ' + miss.join(', '), 'error'); return; }
@@ -1323,7 +1330,7 @@ function openConfirmModal(){
   <div class="review-box">
     <div class="kv"><b>Patient</b><span>${esc(d.patient.name)}</span></div>
     <div class="kv"><b>Age / Gender</b><span>${esc(d.patient.age)} / ${esc(d.patient.gender)}</span></div>
-    <div class="kv"><b>Mobile</b><span>${esc(normMobile(d.patient.mobile))}</span></div>
+    
     ${d.patient.address ? `<div class="kv"><b>Address</b><span>${esc(d.patient.address)}</span></div>` : ''}
     <div class="kv"><b>Illness</b><span>${c.icon} ${esc(c.label)}</span></div>
     <div class="kv"><b>Specialist</b><span>${esc(sp.name)}${h?' — '+esc(h.name):''}</span></div>
@@ -1335,7 +1342,7 @@ function openConfirmModal(){
     <div style="margin-top:8px"><input type="file" multiple style="font-size:13px" onchange="draftFiles(this)"></div>
     <div id="cmAtts" style="margin-top:6px">${cmAttsHTML()}</div>
   </div>
-  <label class="flex gap8 centeralign" style="margin-top:14px;font-size:14px;cursor:pointer"><input type="checkbox" id="cmConsent" ${d.consent?'checked':''} style="width:16px;height:16px;accent-color:var(--primary)"> <span><b>Patient consent</b> given — these details will be shared with the specialist doctor <span class="req">*</span></span></label>
+  
   <div class="flex gap8" style="margin-top:14px">
     <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Cancel</button>
     <button class="btn btn-success" style="flex:2;height:48px;font-size:16px" onclick="sendConfirmRef()">✅ OK — Refer</button>
@@ -1352,13 +1359,12 @@ function toggleCmExtra(){
 }
 function sendConfirmRef(){
   const d = state.draft; if(!d) return;
-  const cb = document.getElementById('cmConsent');
   const ta = document.getElementById('cmDetails');
   const em = document.getElementById('cmEmg');
-  d.consent = cb ? cb.checked : d.consent;
+  d.consent = true;
   d.medicalDetails = ta ? ta.value.trim() : d.medicalDetails;
   d.emergency = em ? em.checked : d.emergency;
-  if(!d.consent){ toast('Patient consent is required','error'); return; }
+  
   submitReferral();
 }
 function draftFiles(inp){
@@ -1860,6 +1866,6 @@ setInterval(function () {
   }
 }, 3600000); // 1 ghanta
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a73332b9c855a46b',t:'MTc5ODgyNDA2Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a73332b9c855a46b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7337a87e9b0c508',t:'MTc5ODgyNzAwNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7337a87e9b0c508',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
 </html>

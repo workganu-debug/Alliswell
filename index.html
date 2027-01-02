@@ -801,10 +801,7 @@ function vAdminDash(){
   const sc = db.users.filter(u=>u.role==='specialist' && u.active).length;
   const hc = db.hospitals.length;
   const total = db.referrals.length || 1;
-  const bars = [
-    ['Pending','#d97706',s.pending],['Accepted','#2563eb',s.accepted],['Info Required','#7c3aed',s.need_info],
-    ['Declined','#dc2626',s.declined],['Completed','#16a34a',s.completed]
-  ].map(b=>`<div class="bar-row"><span style="min-width:96px;font-weight:600">${b[0]}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(b[2]/total*100)}%;background:${b[1]}"></div></div><span class="muted">${b[2]}</span></div>`).join('');
+  
   const recent = db.referrals.slice().sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,6);
   return `<div class="section-title mb16">Dashboard</div>`
   +`<div class="grid grid-4 mb16">`
@@ -812,12 +809,11 @@ function vAdminDash(){
   +statCard('🩺','bg-blue',sc,'Specialist Doctors')
   +statCard('🏥','bg-purple',hc,'Hospitals')
   +statCard('📋','bg-amber',s.total,'Total Referrals')
-  +statCard('⏳','bg-amber',s.pending,'Pending')
+  
   +statCard('🚨','bg-red',s.emergency,'Emergency')
   +`</div>`
-  +`<div class="grid grid-2">`
-  +`<div class="card"><div class="section-title">Referral Status</div>${bars}</div>`
-  +`<div class="card"><div class="section-title">Recent Referrals</div>${recent.length ? recent.map(r=>`<div class="att-item"><span>${esc(r.refNo)} — ${esc(r.patient.name)} <span class="muted">(${esc(cat(r.problemCategory).label)})</span></span><span class="flex gap8 centeralign">${statusBadge(r.status)}${r.emergency?emgBadge():''}</span></div>`).join('') : '<div class="empty">No referrals</div>'}</div>`
+  +`<div>`
+  +`<div class="card"><div class="section-title">Recent Referrals</div>${recent.length ? recent.map(r=>`<div class="att-item"><span>${esc(r.refNo)} — ${esc(r.patient.name)} <span class="muted">(${esc(cat(r.problemCategory).label)})</span></span><span class="flex gap8 centeralign">${r.emergency?emgBadge():''}</span></div>`).join('') : '<div class="empty">No referrals</div>'}</div>`
   +`</div>`;
 }
 function ruralRowsHTML(){
@@ -880,17 +876,17 @@ function adminRefRowsHTML(){
   let list = db.referrals.slice().sort((a,b)=>b.updatedAt-a.updatedAt);
   const q = (f.q||'').toLowerCase();
   if(q) list = list.filter(r=>r.refNo.toLowerCase().includes(q) || r.patient.name.toLowerCase().includes(q));
-  if(f.status !== 'all') list = list.filter(r=>r.status === f.status);
+  
   if(f.emergency === 'yes') list = list.filter(r=>r.emergency);
   if(f.category !== 'all') list = list.filter(r=>r.problemCategory === f.category);
   if(f.from) list = list.filter(r=>r.createdAt >= new Date(f.from+'T00:00:00').getTime());
   if(f.to) list = list.filter(r=>r.createdAt <= new Date(f.to+'T23:59:59').getTime());
   if(f.spec && f.spec !== 'all') list = list.filter(r=>r.specialistId === f.spec);
   if(f.rural && f.rural !== 'all') list = list.filter(r=>r.ruralDoctorId === f.rural);
-  if(!list.length) return '<tr><td colspan="9" class="center muted" style="padding:24px">No referrals found</td></tr>';
+  if(!list.length) return '<tr><td colspan="8" class="center muted" style="padding:24px">No referrals found</td></tr>';
   return list.map(r=>{
     const rd = userById(r.ruralDoctorId), sp = userById(r.specialistId);
-    return `<tr><td><b>${esc(r.refNo)}</b></td><td>${esc(r.patient.name)}<div class="muted small">${esc(r.patient.mobile)}</div></td><td>${cat(r.problemCategory).icon} ${esc(cat(r.problemCategory).label)}</td><td>${esc(rd?rd.name:'—')}</td><td>${esc(sp?sp.name:'—')}</td><td>${statusBadge(r.status)}</td><td>${r.emergency?emgBadge():'<span class="muted">—</span>'}</td><td>${fmtD(r.createdAt)}</td><td><button class="btn btn-sm btn-outline" onclick="openReferralModal('${r.id}')">View</button></td></tr>`;
+    return `<tr><td><b>${esc(r.refNo)}</b></td><td>${esc(r.patient.name)}<div class="muted small">${esc(r.patient.mobile)}</div></td><td>${cat(r.problemCategory).icon} ${esc(cat(r.problemCategory).label)}</td><td>${esc(rd?rd.name:'—')}</td><td>${esc(sp?sp.name:'—')}</td><td>${r.emergency?emgBadge():'<span class="muted">—</span>'}</td><td>${fmtD(r.createdAt)}</td><td><button class="btn btn-sm btn-outline" onclick="openReferralModal('${r.id}')">View</button></td></tr>`;
   }).join('');
 }
 
@@ -899,7 +895,7 @@ function adminRefFilteredList(){
   let list = db.referrals.slice().sort((a,b)=>b.updatedAt-a.updatedAt);
   const q = (f.q||'').toLowerCase();
   if(q) list = list.filter(r=>r.refNo.toLowerCase().includes(q) || r.patient.name.toLowerCase().includes(q));
-  if(f.status !== 'all') list = list.filter(r=>r.status === f.status);
+  
   if(f.emergency === 'yes') list = list.filter(r=>r.emergency);
   if(f.category !== 'all') list = list.filter(r=>r.problemCategory === f.category);
   if(f.from) list = list.filter(r=>r.createdAt >= new Date(f.from+'T00:00:00').getTime());
@@ -911,10 +907,10 @@ function adminRefFilteredList(){
 function exportAdminRefsCSV(){
   const list = adminRefFilteredList();
   const escCsv = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; };
-  const lines = [['Ref No','Date','Patient','Age','Gender','Address','Problem','Rural Doctor','Specialist','Status','Emergency','Created By'].join(',')];
+  const lines = [['Ref No','Date','Patient','Age','Gender','Address','Problem','Rural Doctor','Specialist','Emergency','Created By'].join(',')];
   list.forEach(r=>{
     const rd = userById(r.ruralDoctorId), sp = userById(r.specialistId);
-    lines.push([r.refNo, fmtD(r.createdAt), r.patient.name, r.patient.age, r.patient.gender, r.patient.address||'', cat(r.problemCategory).label, rd?rd.name:'', sp?sp.name:'', STATUS[r.status]?STATUS[r.status].label:r.status, r.emergency?'Yes':'No', r.createdByAdmin?'Admin':'Doctor'].map(escCsv).join(','));
+    lines.push([r.refNo, fmtD(r.createdAt), r.patient.name, r.patient.age, r.patient.gender, r.patient.address||'', cat(r.problemCategory).label, rd?rd.name:'', sp?sp.name:'', r.emergency?'Yes':'No', r.createdByAdmin?'Admin':'Doctor'].map(escCsv).join(','));
   });
   const blob = new Blob(['\ufeff' + lines.join('\n')], {type:'text/csv;charset=utf-8;'});
   const a = document.createElement('a');
@@ -926,15 +922,15 @@ function exportAdminRefsCSV(){
 function vAdminRefs(){
   const f = state.adminRefs;
   const catOpts = '<option value="all">Saari problems</option>' + CATEGORIES.map(c=>`<option value="${c.key}" ${f.category===c.key?'selected':''}>${c.label}</option>`).join('');
-  const statusOpts = '<option value="all">Saare status</option>' + Object.keys(STATUS).map(k=>`<option value="${k}" ${f.status===k?'selected':''}>${STATUS[k].label}</option>`).join('');
+  
   const specOpts = '<option value="all">Specialist: Saare</option>' + db.users.filter(u=>u.role==='specialist'&&u.active).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>`<option value="${u.id}" ${f.spec===u.id?'selected':''}>${esc(u.name)}</option>`).join('');
   const ruralOpts = '<option value="all">Rural Doctor (through): Saare</option>' + db.users.filter(u=>u.role==='rural'&&u.active).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>`<option value="${u.id}" ${f.rural===u.id?'selected':''}>${esc(u.name)}</option>`).join('');
   return `<div class="section-title">Saare Referrals (Monitor)</div>`
   +`<div class="filter-bar"><input class="input" style="min-width:200px" placeholder="🔍 Ref no / patient naam" value="${esc(f.q)}" oninput="state.adminRefs.q=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`
-  +`<select class="input" onchange="state.adminRefs.status=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${statusOpts}</select>`
+  
   +`<select class="input" onchange="state.adminRefs.emergency=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()"><option value="all">Emergency: All</option><option value="yes" ${f.emergency==='yes'?'selected':''}>🚨 Emergency only</option></select>`
   +`<select class="input" onchange="state.adminRefs.category=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${catOpts}</select>`+`<select class="input" id="arfSpec" onchange="state.adminRefs.spec=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${specOpts}</select>`+`<select class="input" id="arfRural" onchange="state.adminRefs.rural=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">${ruralOpts}</select>`+`<input class="input" type="date" id="arfFrom" title="From date" value="${esc(f.from||'')}" onchange="state.adminRefs.from=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<input class="input" type="date" id="arfTo" title="To date" value="${esc(f.to||'')}" onchange="state.adminRefs.to=this.value;document.getElementById('adminRefRows').innerHTML=adminRefRowsHTML()">`+`<button class="btn btn-primary" onclick="exportAdminRefsCSV()">📥 List Download (CSV)</button></div>`
-  +`<div class="table-wrap"><table class="table"><thead><tr><th>Ref No</th><th>Patient</th><th>Problem</th><th>Rural Doctor</th><th>Specialist</th><th>Status</th><th>Emergency</th><th>Date</th><th>View</th></tr></thead><tbody id="adminRefRows">${adminRefRowsHTML()}</tbody></table></div>`;
+  +`<div class="table-wrap"><table class="table"><thead><tr><th>Ref No</th><th>Patient</th><th>Problem</th><th>Rural Doctor</th><th>Specialist</th><th>Emergency</th><th>Date</th><th>View</th></tr></thead><tbody id="adminRefRows">${adminRefRowsHTML()}</tbody></table></div>`;
 }
 
 // ======================= ADMIN ACTIONS =======================
@@ -1098,7 +1094,7 @@ function refCardHTML(r, role){
   const other = role==='rural' ? userById(r.specialistId) : userById(r.ruralDoctorId);
   const otherLabel = role==='rural' ? 'Specialist' : 'Rural Doctor';
   return `<div class="ref-card" onclick="openReferralModal('${r.id}')">
-   <div class="ref-top"><span class="ref-no">${esc(r.refNo)}</span><span class="flex gap6 centeralign">${statusBadge(r.status)}${r.emergency?emgBadge():''}${r.createdByAdmin?'<span class="badge" style="background:#1565C0;color:#fff">Admin referral</span>':''}</span></div>
+   <div class="ref-top"><span class="ref-no">${esc(r.refNo)}</span><span class="flex gap6 centeralign">${r.emergency?emgBadge():''}${r.createdByAdmin?'<span class="badge" style="background:#1565C0;color:#fff">Admin referral</span>':''}</span></div>
    <div class="ref-patient">${esc(r.patient.name)}</div>
    <div class="ref-sub">${c.icon} ${esc(c.label)}</div>
    <div class="ref-sub">${otherLabel}: <b>${esc(other?other.name:'—')}</b></div>
@@ -1465,9 +1461,7 @@ function vSpecDash(){
   const recent = mine.slice().sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5);
   const emg = mine.filter(r=>r.emergency);
   return `<div class="grid grid-4 mb16">`
-  +statCard('📨','bg-teal',s.pending,'Nayi / Pending')
-  +statCard('✅','bg-green',s.completed,'Completed')
-  +statCard('📅','bg-blue',s.accepted,'Appointments')
+  +statCard('📋','bg-blue',mine.length,'Total Referrals')
   +statCard('🚨','bg-red',s.emergency,'Emergency')
   +`</div>`
   +`<div class="card mb16"><div class="section-title">🚨 Emergency Referrals</div>${emg.length ? '<div class="grid grid-3">'+emg.map(r=>refCardHTML(r,'specialist')).join('')+'</div>' : '<div class="muted small">No emergency referrals.</div>'}</div>`
@@ -1478,7 +1472,7 @@ function inboxRowsHTML(){
   const tab = state.inboxTab;
   let list = db.referrals.filter(r=>r.specialistId===u.id).sort((a,b)=>b.updatedAt-a.updatedAt);
   if(tab==='emergency') list = list.filter(r=>r.emergency);
-  else if(tab!=='all') list = list.filter(r=>r.status===tab);
+  
   if(!list.length) return '<div class="empty"><div class="ic">📭</div>No referrals in this tab.</div>';
   return '<div class="grid grid-3">'+list.map(r=>refCardHTML(r,'specialist')).join('')+'</div>';
 }
@@ -1487,7 +1481,7 @@ function vSpecInbox(){
   const s = refStats(mine);
   const tab = (k,l,cnt)=>`<div class="tab ${state.inboxTab===k?'active':''}" onclick="state.inboxTab='${k}';render()">${l}${cnt!=null?`<span class="cnt">${cnt}</span>`:''}</div>`;
   return `<div class="section-title">Referrals Received</div>`
-  +`<div class="tabs">${tab('all','All',mine.length)}${tab('pending','New / Pending',s.pending)}${tab('emergency','🚨 Emergency',s.emergency)}${tab('accepted','Accepted',s.accepted)}${tab('need_info','Info Required',s.need_info)}${tab('completed','Completed',s.completed)}${tab('declined','Declined',s.declined)}</div>`
+  +`<div class="tabs">${tab('all','All',mine.length)}${tab('emergency','🚨 Emergency',s.emergency)}</div>`
   +`<div id="inboxRows">${inboxRowsHTML()}</div>`;
 }
 
@@ -1589,36 +1583,19 @@ function refModalHTML(r){
     <div class="msg sp"><span class="who">${esc(sp?sp.name:'Specialist')}</span>${esc(r.requestInfoMessage)}</div>
     ${(r.infoReplies||[]).map(m=>`<div class="msg rd"><span class="who">${esc(m.by)}</span>${esc(m.message)}</div>`).join('')}`;
   }
-  if(r.declineReason){
-    b += `<div class="mt16 section-title">Decline Reason</div><div class="msg rd">${esc(r.declineReason)}</div>`;
-  }
-  b += `<div class="mt16 section-title">Status Timeline</div><ul class="timeline">${r.timeline.map(t=>`<li class="tl-item"><div class="tl-status">${esc(t.status.replace(/_/g,' ').toUpperCase())}</div><div class="tl-note">${esc(t.note)}</div><div class="tl-time">${esc(t.by)} · ${fmtDT(t.at)}</div></li>`).join('')}</ul>`;
+  b += `<div class="mt16 section-title">Timeline</div><ul class="timeline">${r.timeline.map(t=>`<li class="tl-item"><div class="tl-note">${esc(t.note)}</div><div class="tl-time">${esc(t.by)} · ${fmtDT(t.at)}</div></li>`).join('')}</ul>`;
   b += refActionsHTML(r, u);
-  return `<div class="modal-head"><div><div class="modal-title">${esc(r.refNo)}</div><div class="flex gap6 mt8">${statusBadge(r.status)}${r.emergency?emgBadge():''}</div></div><button class="modal-x" onclick="closeModal()">✕</button></div>${b}`;
+  return `<div class="modal-head"><div><div class="modal-title">${esc(r.refNo)}</div><div class="flex gap6 mt8">${r.emergency?emgBadge():''}</div></div><button class="modal-x" onclick="closeModal()">✕</button></div>${b}`;
 }
 function refActionsHTML(r, u){
-  if(u.role==='rural' && r.status==='need_info'){
-    return `<div class="mt16 card" style="background:#E8F2FD"><div class="section-title">Send Additional Information</div>
-    <div id="replyErr"></div>
-    <textarea class="input" id="replyMsg" placeholder="Write the information the specialist asked for..."></textarea>
-    <button class="btn btn-primary btn-sm mt8" onclick="applyReply('${r.id}')">Send Information</button></div>`;
-  }
-  if(u.role==='specialist' && r.status==='pending'){
-    return `<div class="mt16 flex gap8 wrap">
-      <button class="btn btn-success" onclick="applyQuickAccept('${r.id}')">⚡ 1-Tap Accept</button>
-      <button class="btn btn-outline" onclick="openAcceptModal('${r.id}')">📅 Accept with date/time</button>
-      <button class="btn btn-outline" onclick="openRequestModal('${r.id}')">❓ Request Info</button>
-      <button class="btn btn-danger" onclick="openDeclineModal('${r.id}')">⛔ Decline</button></div>`;
-  }
-  if(u.role==='specialist' && r.status==='accepted'){
-    return `<div class="mt16 flex gap8 wrap"><button class="btn btn-primary" onclick="openCompleteModal('${r.id}')">📝 Summary Update</button><button class="btn btn-outline" onclick="openAcceptModal('${r.id}')">📅 Appointment Edit</button></div>`;
+  if(u.role==='specialist'){
+    return `<div class="mt16 flex gap8 wrap"><button class="btn btn-primary" onclick="openCompleteModal('${r.id}')">📝 Summary Update</button></div>`;
   }
   if(u.role==='admin'){
-    return `<div class="mt16 flex gap8 wrap"><button class="btn btn-outline" onclick="adminSetStatusModal('${r.id}')">✏️ Status Badlein</button><button class="btn btn-danger" onclick="adminDeleteRefModal('${r.id}')">🗑 Delete Referral</button></div>`;
+    return `<div class="mt16 flex gap8 wrap"><button class="btn btn-danger" onclick="adminDeleteRefModal('${r.id}')">🗑 Delete Referral</button></div>`;
   }
   return '';
 }
-
 function adminDeleteUser(id){
   const u = userById(id); if(!u) return;
   if(u.role==='admin'){ toast('Admin account delete nahi ho sakta','error'); return; }
@@ -1631,14 +1608,6 @@ function adminDeleteUser(id){
 function applyAdminDeleteUser(id){
   db.users = db.users.filter(x=>x.id!==id);
   saveDB(); closeModal(); render(); toast('Doctor delete ho gaya','success');
-}
-function adminSetStatusModal(id){
-  const r = db.referrals.find(x=>x.id===id); if(!r) return;
-  const opts = Object.keys(STATUS).map(k=>`<option value="${k}" ${r.status===k?'selected':''}>${STATUS[k].label}</option>`).join('');
-  openModal(`<div class="modal-head"><div class="modal-title">Referral Status Badlein</div><button class="modal-x" onclick="closeModal()">✕</button></div>
-  <p class="muted small mb16">${esc(r.refNo)} — ${esc(r.patient.name)}<br>Naya status chunein, dono doctors ko notification jayegi.</p>
-  <div class="form-row"><label class="label">Status</label><select class="input" id="admStatus">${opts}</select></div>
-  <button class="btn btn-primary btn-block" onclick="adminApplyStatus('${r.id}')">Status Update Karo</button>`);
 }
 function adminApplyStatus(id){
   const r = db.referrals.find(x=>x.id===id); if(!r) return;
@@ -1901,6 +1870,6 @@ setInterval(function () {
   }
 }, 3600000); // 1 ghanta
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a738400beee8a6ec',t:'MTc5ODg3NzAzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a738400beee8a6ec',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7386a6f98650c7f',t:'MTc5ODg3ODc3Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7386a6f98650c7f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
 </html>
